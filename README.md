@@ -4,6 +4,8 @@ Lokalny hub dla wszystkiego, co uruchamiasz obok edytora: agenci kodowania w ter
 
 To repozytorium służy tylko do pobierania gotowych instalatorów. Kod źródłowy pozostaje prywatny.
 
+Strona projektu: https://bocian-site.vercel.app
+
 ## Pobieranie
 
 - **Windows 10/11, 64-bit** — [najnowszy instalator](https://github.com/Mil0s7/bocian/releases/latest)
