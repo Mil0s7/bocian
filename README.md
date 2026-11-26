@@ -23,6 +23,10 @@ macOS i Linux są skonfigurowane w kodzie, ale na razie nie publikujemy dla nich
 - **Wątek zamiast terminala** — odpowiedzi agenta jako czat, czas pracy, tokeny, zmienione linie, pytania i tryb uprawnień.
 - **Pamięć projektu** — `STATUS`, `PROGRESS`, `DECISIONS` i `IDEAS` w prawym docku; Memory Keeper dopisuje progres po scaleniu karty.
 - **Tablica zadań** — karty uruchamiają agentów w worktree, Stop/Resume, przegląd, scalanie i rutyny dzienne.
+- **Kanały** — czat projektu z zespołem agentów: koordynator dzieli pracę na karty, a `@agent` kieruje wiadomość do konkretnego agenta.
+- **Weryfikacja przed scaleniem** — sprawdzenie konfliktów na sucho i komendy kontrolne projektu uruchamiane w worktree.
+- **Nakładka rozmów** — opcjonalny pasek przy krawędzi ekranu z czatami otwartych agentów.
+- **Języki** — polski, angielski, rosyjski, hiszpański i chiński.
 - **Tryb wolny** — terminale jako okna na planszy z przesuwaniem, zoomem i strzałkami przekazującymi odpowiedź dalej.
 
 ## Wymagania

@@ -2,6 +2,106 @@
 
 Format: najnowsze na górze. Numery wersji zgodne z `package.json`.
 
+## 0.0.19
+
+### Kanały
+- Kanał to jeden projekt, zespół agentów i jawnie wskazany koordynator; tylko jego panel tworzy, przypisuje i uruchamia karty. Limit agentów naraz ustawiasz sam (1–20, domyślnie 3).
+- Czat kanału zajmuje środek okna i wygląda jak wątek. Wiadomość bez wzmianki trafia do koordynatora (uruchamia go, jeśli nie działa), `@agent` do wybranego agenta; można dołączać pliki.
+- Karty kanału są pod jego nazwą w lewym pasku.
+
+### Lewy pasek i wątek
+- Sekcje „Projekty” i „Kanały” można zwijać. Stan sesji pokazują kółko postępu i ikony „gotowe” oraz „czeka”.
+- Lista wyboru z polami w terminalu dostaje w wątku przycisk „Wyślij”.
+- Wiadomość z samym zdjęciem nie zostaje już w wątku jako oczekująca.
+
+### MCP i języki
+- OpenArt w katalogu serwerów MCP.
+- Interfejs po polsku, angielsku, rosyjsku, hiszpańsku i chińsku.
+
+### Terminale na GPU
+- Widoczne terminale w siatce rysują się przez WebGL, więc kilku agentów piszących naraz nie blokuje już okna (8 agentów po 100 KB/s: ok. 70 ms zamiast ok. 1,7 s blokady w pomiarze testowym). Wolna plansza, widok wątku i ukryte panele zostają na DOM; bez WebGL terminal wraca do DOM sam.
+- Ustawienia → Wygląd → „Rysowanie terminali”: Automatyczne (GPU) albo Zgodne (bez GPU).
+
+### Wątek jako tury: oś, zwinięta praca, karta zmian i pasek zadania
+- Rozmowa jest podzielona na tury: polecenie jako linia `›`, nagłówek tury (agent, godzina, chipy: czas pracy, tokeny, zmienione linie), praca zwinięta do jednej linii („Praca · 3 kroki · 16,9 s”) i odpowiedź. Praca otwiera się sama, gdy tura trwa, gdy krok czeka na wynik albo się nie udał; ręczny wybór wygrywa i zostaje po odświeżeniu logu.
+- Kroki mają kropkę stanu, nazwę tego, co zrobiły, cel i czas po prawej. Na osi jest węzeł w kolorze agenta na turę i linia do następnego; węzeł tury w toku pulsuje.
+- Karta zmian jest wewnątrz tury, w której pliki się zmieniły; Zobacz zmiany i Scal tylko na karcie najnowszej tury, bo przegląd i scalanie dotyczą całego panelu.
+- Pasek zadania na górze wątku, poza przewijaniem: agent, worktree, liczba zmian, Przejrzyj i (tylko w worktree) Scal. Zastępuje linię „Zmiany w tej rozmowie”.
+- Ukończone tury są w `memo`, więc zegar pracy nie rysuje już całej rozmowy od nowa co sekundę. `Items` i `ToolRun` zostały dla okna overlay.
+- Testy: `groupTurns` (w tym 300 wygenerowanych rozmów), `TurnView`, `ThreadStrip` i e2e struktury w obu motywach, z zepsutą osią i paskiem jako dowodem, że łapią regresję. `THREAD_SHOTS=<katalog> npm run test:e2e` zapisuje zrzuty do obejrzenia.
+
+### Nakładka rozmów przy prawej krawędzi ekranu
+- Opcjonalne okno nad systemem (Ustawienia → Nakładka, albo Ctrl+Alt+B): wąski pasek z ikoną na każdy otwarty panel agenta, z kropką stanu. Kliknięcie otwiera obok pełną rozmowę (te same karty co widok „Wątek") i pole odpowiedzi; wiadomość idzie do terminala tą samą drogą co z wątku.
+- Pole jest wyłączone, gdy agent czeka na zgodę (wiadomość zostałaby odczytana jako odpowiedź), a także dla zakończonej, zatrzymanej i błędnej sesji. Rozmowę mają Claude Code, OpenCode i Codex; pozostałe agenty dostają ikonę i „Otwórz w Bocianie".
+- Znane ograniczenie: pytania OpenCode idą przez jego API i nie blokują pola.
+- Pasek ma na początku trzy kropki: menu „Położenie paska” przenosi go na prawą, lewą, górną albo dolną krawędź ekranu (zapamiętane). Na górze i na dole pasek leży poziomo, a karta rozmowy otwiera się od strony ekranu; pasek stoi w miejscu i nie drga przy otwieraniu.
+- Jeden kafelek na projekt (litera, licznik rozmów, kropka stanu) zamiast ikony na panel; klik pokazuje listę rozmów projektu albo od razu czat, gdy jest jedna.
+
+### Weryfikacja przed scaleniem w oknie „Zmiany”
+- Okno zmian worktree samo sprawdza, czy scalenie przejdzie: „scali się czysto” albo „konflikt w: …” z listą plików. Git scala na sucho (`git merge-tree`), więc ani projekt, ani worktree, ani jego indeks nie są ruszane. Osobno ostrzega o plikach z niezapisanymi zmianami w projekcie i o innych worktree, które zmieniają te same pliki.
+- Bramki: komendy z `checks` w `.bocian.json` projektu (np. `"test": "npm test"`) uruchamiane kliknięciem w worktree, ze statusem przy nazwie. Przy błędzie widać końcówkę wyjścia, a „Wyślij błąd agentowi” wkleja ją autorowi zmian. Komenda jest czytana z projektu, nie z kopii agenta, i przy pierwszym uruchomieniu pyta o zgodę (`approvedChecks`), tak jak polecenie startowe.
+- Pętla „do zielonego”: z `"loop": 3` w `.bocian.json` bramki uruchamiają się same, gdy agent w worktree kończy turę. Padnięta bramka wraca do agenta z końcówką wyjścia, najwyżej tyle razy, ile pozwala `loop` (do 5); zielony przebieg kończy się powiadomieniem „gotowe do przeglądu”. Domyślnie wyłączona.
+- Lekcje: pod padniętą bramką można zapisać jedno zdanie dla kolejnych agentów. Trafia do `DECISIONS.md` jako wiersz „Lekcja: …”, więc widzą je `memory_read`, dashboard i auto-inject.
+
+### Porządki: mniej kodu, mniejsze pliki, worktree sprzątane
+- Usunięte z aplikacji desktopowej: Burza mózgów, Biuro i zdalne sterowanie z telefonu (około 3000 linii razem z testami, zależności `three` i `qrcode`, modele postaci). Były wyłączone, a trzeba je było przeprowadzać przez każdy refaktor. Fan-out i edytor zostają za flagami. Ze strony zniknął panel telefonu (`site/app/remote`) razem z przyciskiem „Otwórz panel” i trzema zależnościami, których już nic nie używało.
+- Worktree, którego nikt nie zmienił, znika razem z ostatnim panelem albo usuniętą kartą. Wcześniej panel zamknięty bez scalenia zostawiał folder i gałąź na zawsze.
+- Auto-inject tnie długą decyzję między słowami i oznacza cięcie wielokropkiem, a akapitu „Co to jest” nie powtarza, gdy `AGENTS.md` już go zawiera.
+- `electron/main.ts` oddał handlery IPC modułom `ipcCli`, `ipcSessions`, `ipcGit`, `ipcMemory` i `ipcProjects` (842 → 484 linie); z `src/CodeTab.tsx` wyszły `usePaneLimits`, `useSwitchProvider` i `afterTaskDone` (1018 → 845 linii). Kod przeniesiony bez zmian zachowania: zestaw kanałów IPC rejestrowanych przy starcie jest taki sam.
+- Liczby testów i pokrycia są już tylko w `STATUS.md`; `AGENTS.md` do nich odsyła.
+- „Zainicjuj pamięć” tworzy już tylko `AGENTS.md` i `STATUS.md` zamiast siedmiu plików. `PROGRESS.md`, `DECISIONS.md` i `IDEAS.md` powstają przy pierwszym wpisie, a `README.md` i `CHANGELOG.md` zostają sprawą projektu.
+- Agenci nie są już kierowani do czytania całych plików pamięci. `AGENTS.md` tego repo, szablon z inicjalizacji i sekcja auto-inject wskazują `memory_read`, które zwraca okrojony wycinek (do 24 tys. znaków zamiast ponad 150 KB dokumentów).
+
+### `start.bat` wstaje także po zamknięciu konsoli
+- Zamknięcie konsoli zostawiało proces `vite` na porcie 5175, więc kolejny dwuklik kończył się na `Port 5175 is already in use` i okno znikało bez śladu. `scripts/dev.cjs` odzyskuje port po starym serwerze Vite, a własny `vite` zamyka przy `SIGINT`/`SIGHUP` i na wyjściu.
+- `start.bat` pokazuje teraz błąd (instalacja, kompilacja, zajęty port) zamiast zamykać konsolę i doinstalowuje zależności, gdy `node_modules` istnieje, ale brakuje w nim Electrona.
+
+### Aktualizacje CLI: kompaktowe karty i wszystkie widoczne
+- Stos w rogu pokazywał maksymalnie trzy karty (`slice(-3)`), więc przy czterech aktualizacjach OpenCode wypadał. Teraz każda aktualizacja ma własną kartę w prawym górnym rogu: logo bez kafelka, „Dostępna aktualizacja: …”, obie wersje i biały przycisk „Zaktualizuj” pod spodem; bez ramki i cienia, a × pokazuje się po najechaniu. Lista nie jest ucinana.
+- Karta w rogu i Ustawienia → Agenci dostają ten sam push: `cli:status` (widoczne aktualizacje) i `cli:all` (pełna lista). Aktualizacja, zamknięcie albo „Sprawdź teraz” w jednym miejscu od razu zmienia drugie; po udanej aktualizacji karta pokazuje zielony check i znika po 8 s.
+- Testy: e2e — cztery aktualizacje naraz (w tym OpenCode) i aktualizacja z karty; `cliUpdates.test.ts` ma osobny test OpenCode (`@opencode/cli` + `opencode upgrade`).
+
+### Aktualizacje CLI agentów
+- Bocian sprawdza po starcie i co 6 godzin wersje zainstalowanych CLI (npm, PyPI, GitHub Releases oraz skrypt instalacyjny Cursora) i pokazuje w prawym górnym rogu **osobną kartę na każdą nowszą wersję**: logo bez kafelka, „Dostępna aktualizacja: …”, obie wersje i przycisk „Zaktualizuj”. Lista nie jest już ucinana do trzech kart, więc OpenCode i pozostałe aktualizacje nie giną.
+- Przycisk uruchamia oficjalny updater CLI w procesie głównym (np. `claude update`, `opencode upgrade`, `codex update`, `cursor-agent update`); po sukcesie karta pokazuje „Gotowe” i nową wersję (znika po 8 s), a przy otwartych panelach przypomina, że nowa wersja zadziała po restarcie panelu.
+- Ustawienia → Agenci: przełącznik automatycznego sprawdzania, „Sprawdź teraz” i lista zainstalowanych CLI z wersją lokalną, najnowszą i statusem. Karta w rogu i Ustawienia dostają ten sam push (`cli:status` i `cli:all`), więc aktualizacja, zamknięcie albo ręczne sprawdzenie w jednym miejscu od razu zmienia drugie. Zamknięcie karty działa **tylko do końca uruchomienia** — po każdym starcie Bociana dostępne aktualizacje pokazują się znowu, a ręczne „Sprawdź teraz” przywraca je od razu.
+- Testy: `cliUpdates.test.ts` (parser, porównywanie, źródła, OpenCode, błędy, widoczność kart, aktualizacja, blokada równoległa), `CliUpdateToast.test.tsx`, `AgentsSettings.test.tsx` oraz E2E: cztery aktualizacje naraz (w tym OpenCode) i aktualizacja z karty.
+
+### Nowy terminal zajmuje całe okno
+- Uruchomienie CLI (z listy projektów, karty startowej albo przez `bocian <agent>`) maksymalizuje nowy panel, zamiast rozkładać wszystkie terminale w siatce. Wcześniejsze panele działają dalej w tle — są na liście projektu, a ⤡ w nagłówku przywraca układ.
+- Kilka CLI wybranych naraz z karty startowej nadal pokazuje się obok siebie, a w trybie wolnym nowy terminal zostaje oknem na płótnie (bez zmiany zachowania).
+
+### Terminale: wiadomości w kartach OpenCode i wznowienie po reloadzie
+- Panel OpenCode uruchomiony z Tablicy (prompt przez `--prompt`) odrzucał po cichu **każdą** późniejszą wiadomość programową: `send()` kończył się na stale ustawionej fladze „prompt już poszedł”. Teraz blokowane jest tylko jedno wklejenie tekstu równego promptowi zadania (`src/taskPrompt.ts`); wiadomości z wątku, strzałki, notatki z przeglądu i `/models` docierają do agenta.
+- Wznowienie po reloadzie renderera próbowało podłączyć PTY, którego już nie ma, i kończyło się błędem „Sesja terminala zakończyła się podczas odświeżania”. `resumePane`, `newPaneSession`, `resumeTask` i `newTaskSession` czyszczą teraz `reattach` przez `restartPane` (`src/paneRestart.ts`), więc startuje nowy proces zamiast martwego odtwarzania.
+- Testy: `taskPrompt.test.ts` (jedno pominięcie, późniejsze wiadomości przechodzą, brak promptu) i `paneRestart.test.ts` (czyści oba znaczniki, nie mutuje panelu).
+
+### Terminale: jedna zmiana rozmiaru zamiast burzy
+- Przeciąganie okna w trybie wolnym (i każda zmiana rozmiaru okna aplikacji) wysyłało do PTY nowy rozmiar na każdą klatkę. TUI dostawał burzę SIGWINCH i przemalowywał się dla kolejnych szerokości na buforze, który xterm już przepakował — treść została garbiona: fragmenty różnych klatek na jednej linii, trudne do czytania także po przewinięciu.
+- Teraz `fit.fit()` i `terminalResize` idą przez `createResizeScheduler` (`src/terminalResize.ts`): jedno dopasowanie i jeden SIGWINCH, gdy rozmiar się ustabilizuje (100 ms). Pierwsze dopasowanie po starcie PTY nadal jest natychmiastowe, a timer jest czyszczony przy zamknięciu panelu.
+- To nie czyści już zaburzonej historii — nowej nie powinno przybywać; ta sama rozmowa jest czytelna w widoku „Wątek”.
+- Testy: `terminalResize.test.ts` — scalanie serii zmian, natychmiastowe wywołanie, anulowanie.
+
+### Tryb wolny: odpowiedź czeka na koniec tury
+- Strzałka między agentami wklejała odpowiedź do celu od razu, także gdy ten był w środku własnej tury — tekst lądował w tym, co TUI akurat rysowało. Teraz taka odpowiedź czeka w kolejce i wchodzi w chwili, gdy agent docelowy przestaje pracować.
+- Odpowiedź nie trafia już do agenta, którego proces się skończył, padł albo jest przerwany (`ended`/`error`/`paused`); zamiast tego pojawia się komunikat, więc nic nie wpada do powłoki pod TUI.
+- Kolejka jest per okno i pamięta treść z chwili zakończenia tury źródła, więc późniejsza zmiana wątku źródłowego nie podmienia przekazywanej odpowiedzi.
+- Testy: `useCanvas.test.tsx` — czekanie na zajęty cel, przekazanie po jego zakończeniu, brak wklejenia do zakończonego agenta.
+
+### Pytania OpenCode w wątku mają swoje opcje
+- Karta pytania w wątku rysuje teraz listę odpowiedzi, którą podał agent: klikalne opcje z opisami, własną odpowiedź (gdy agent ją dopuszcza) i pełne pytanie pod nagłówkiem. Wcześniej pole `string` z opcjami było zwykłym pustym inputem, więc pytania OpenCode dało się obsłużyć tylko w terminalu.
+- `openCodeServer` zachowuje `custom`, `placeholder` i opisy opcji z formularza `question`, zamiast je gubić.
+
+### OpenCode: własny serwer panelu zamiast `--standalone`
+- Panele OpenCode z overlayem MCP (czyli w praktyce każde) nie tworzą już serwera wewnątrz TUI. Bocian startuje `opencode serve` z env panelu i własnym hasłem, a TUI łączy się przez `--server`. Dzięki temu wątek zna adres i hasło serwera i komendy `/`, pytania oraz zgody działają przez API także w tych panelach, nie tylko w terminalu.
+- Serwer jest zatrzymywany razem z panelem; jeśli nie wstanie w 8 s, panel wraca do `--standalone`. WSL zostaje przy starym trybie.
+- Testy: `openCodeOwnServer.test.ts`.
+
+### OpenCode wraca do swojego motywu
+- Bocian nie nadpisuje już motywu OpenCode: nie generuje plików `bocian-*`, nie ustawia `OPENCODE_TUI_CONFIG` i nie dopisuje `theme` do globalnego `cli.json`. OpenCode używa swojego oryginalnego ciemnego motywu `opencode`.
+- Przy starcie zostaje naprawiony tylko stary wpis `bocian-*`: zamienia się na `{ "name": "opencode", "mode": "dark" }`. Inne ustawienia, komentarze i motywy użytkownika zostają nietknięte.
+- Motyw Bociana (kremowy/ciemny) nie zmienia już kolorów w panelu OpenCode.
+
 ## 0.0.18
 
 ### `memory_read` bez zalewania kontekstu
@@ -116,6 +216,10 @@ Format: najnowsze na górze. Numery wersji zgodne z `package.json`.
 ### Wbudowany MCP
 - Hub wystawia serwer `bocian` w każdej sesji: `memory_read` czyta pamięć projektu, a `memory_append` dopisuje progres, decyzję albo pomysł. Serwer działa w procesie głównym, bez nowego procesu i bez zapisu do configów projektu.
 - `board_list`, `board_create` i `board_assign` pracują na tych samych kartach co Tablica: koordynator może je przeczytać, dodać i przypisać agenta. Uruchomienie karty zostaje kliknięciem, bo potrzebuje worktree i panelu (renderer); main tego nie udaje.
+- `board_start` pozwala koordynatorowi uruchomić kartę z `todo`, a `board_status` zwraca jej kolumnę, stan uruchomienia i worktree. Start wymaga zgody użytkownika w oknie aplikacji (przycisk „Uruchom i pozwalaj na kolejne” zwalnia z pytania do końca sesji koordynatora), jednocześnie mogą działać 3 karty. Główny proces tylko wysyła `board:start`; worktree i panel zakłada okno jak przy kliknięciu „Uruchom”.
+- `agent_run(agent, prompt)` robi `board_create` i `board_start` jednym wywołaniem: tworzy kartę, prosi o zgodę i uruchamia agenta, a przy odmowie nie zostawia karty. Zwraca id do `board_status`.
+- Poprawka: polecenie startowe karty trafiało do powłoki, zanim Claude narysował pole wpisywania (powłoka cichła na 1,5 s podczas ładowania CLI, co uznawano za gotowość), więc agent nigdy go nie dostawał. `sendWhenReady` czeka teraz na pole wpisywania Claude'a (do 30 s), a nieudana wysyłka zostawia ślad `task-send` w logu i komunikat. W nowym worktree Claude pyta jeszcze, czy włączyć serwery MCP z `.mcp.json` projektu; to okno też połykało polecenie. Worktree projektu, któremu Claude już ufa, dostaje teraz zgodę na te serwery razem z zaufaniem do folderu (`enabledMcpjsonServers` w `~/.claude.json`), a gdyby okno mimo to się pojawiło, aplikacja odpowiada na nie domyślnym „Continue without using this MCP server”.
+- `board_report`: worker po skończeniu zapisuje na karcie krótkie podsumowanie (do 2000 znaków), a koordynator czyta je w `board_status` (`report`). Start karty dopisuje do polecenia jej id i prośbę o ten raport.
 - Serwer `bocian` jest widoczny także w docku MCP i w „Moich MCP” jako karta `wbudowany` z licznikiem wywołań — wcześniej działał w sesji, ale panel pokazywał tylko wpisy z configów, więc wyglądał na brakujący.
 
 ### Memory Keeper
